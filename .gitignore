@@ -1,0 +1,29 @@
+
+# CMake build files
+build/
+cmake-build-*/
+
+# Compiled binaries and object files
+*.exe
+*.o
+*.obj
+*.dll
+*.a
+*.lib
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
