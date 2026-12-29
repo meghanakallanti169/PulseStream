@@ -30,10 +30,26 @@ function App() {
 
   const metrics = results
     ? [
-        ["Packets Processed", results.packets_consumed?.toLocaleString(), "Telemetry"],
-        ["Throughput", `${(results.throughput / 1_000_000).toFixed(2)} M`, "Packets / sec"],
-        ["Detected Anomalies", results.detected_anomalies?.toLocaleString(), "Anomaly detection"],
-        ["Packet Drops", results.packets_dropped?.toLocaleString(), "Dropped packets"],
+        [
+          "Packets Processed",
+          results.packets_consumed?.toLocaleString(),
+          "Telemetry",
+        ],
+        [
+          "Throughput",
+          `${(results.throughput / 1_000_000).toFixed(2)} M`,
+          "Packets / sec",
+        ],
+        [
+          "Detected Anomalies",
+          results.detected_anomalies?.toLocaleString(),
+          "Anomaly detection",
+        ],
+        [
+          "Packet Drops",
+          results.packets_dropped?.toLocaleString(),
+          "Dropped packets",
+        ],
       ]
     : [];
 
@@ -44,6 +60,7 @@ function App() {
           <div className="brand-icon">P</div>
           <span>PulseStream</span>
         </div>
+
         <div className="engine-status">
           <span className="status-dot" />
           C++17 ENGINE
@@ -53,7 +70,13 @@ function App() {
       <main className="dashboard">
         <section className="hero">
           <p className="eyebrow">TELEMETRY PERFORMANCE MONITOR</p>
-          <h1>Real-time insights.<br /><span>Engineered for speed.</span></h1>
+
+          <h1>
+            Real-time insights.
+            <br />
+            <span>Engineered for speed.</span>
+          </h1>
+
           <p className="subtitle">
             A high-performance telemetry ingestion and statistical anomaly
             detection engine built with C++17 and multithreading.
@@ -78,7 +101,9 @@ function App() {
           <section className="empty-state">
             <div className="empty-icon">⌁</div>
             <h2>Waiting for simulation</h2>
-            <p>Run the C++ engine to see actual performance and anomaly metrics.</p>
+            <p>
+              Run the C++ engine to see actual performance and anomaly metrics.
+            </p>
           </section>
         )}
 
@@ -97,6 +122,7 @@ function App() {
                 <p className="eyebrow">ENGINE PERFORMANCE</p>
                 <h2>Simulation overview</h2>
               </div>
+
               <span className="result-tag">LATEST RUN</span>
             </section>
 
@@ -125,11 +151,15 @@ function App() {
               ].map(([label, value]) => (
                 <div className="analysis-card" key={label}>
                   <p>{label}</p>
+
                   <h3>{(value * 100).toFixed(2)}%</h3>
+
                   <div className="progress-track">
                     <div
                       className="progress-fill"
-                      style={{ width: `${Math.min(value * 100, 100)}%` }}
+                      style={{
+                        width: `${Math.min(value * 100, 100)}%`,
+                      }}
                     />
                   </div>
                 </div>
@@ -146,33 +176,51 @@ function App() {
             <section className="stats-card">
               <div className="stat-row">
                 <span>Packets produced</span>
-                <strong>{results.packets_produced?.toLocaleString()}</strong>
+                <strong>
+                  {results.packets_produced?.toLocaleString()}
+                </strong>
               </div>
+
               <div className="stat-row">
                 <span>Packets consumed</span>
-                <strong>{results.packets_consumed?.toLocaleString()}</strong>
+                <strong>
+                  {results.packets_consumed?.toLocaleString()}
+                </strong>
               </div>
+
               <div className="stat-row">
                 <span>Sequence gaps</span>
                 <strong>{results.sequence_gaps}</strong>
               </div>
+
               <div className="stat-row">
                 <span>Execution time</span>
-                <strong>{results.elapsed_seconds?.toFixed(4)} seconds</strong>
+                <strong>
+                  {results.elapsed_seconds?.toFixed(4)} seconds
+                </strong>
               </div>
+
               <div className="stat-row">
                 <span>P50 latency</span>
                 <strong>{results.p50_latency_us?.toFixed(2)} µs</strong>
               </div>
+
               <div className="stat-row">
                 <span>P95 latency</span>
                 <strong>{results.p95_latency_us?.toFixed(2)} µs</strong>
               </div>
+
               <div className="stat-row">
                 <span>P99 latency</span>
                 <strong>{results.p99_latency_us?.toFixed(2)} µs</strong>
               </div>
             </section>
+
+            <p className="performance-note">
+              Performance measurements are environment-dependent. Cloud
+              results reflect shared-container resource constraints and
+              scheduling variability.
+            </p>
 
             <section className="section-heading">
               <div>
