@@ -231,4 +231,107 @@ These results represent a ring-buffer transfer microbenchmark, not the complete 
 
 ---
 
-## Build and
+## Build and Run
+
+### Prerequisites
+
+- C++17 compatible compiler (GCC or MinGW-w64)
+- CMake 3.16 or later
+- Python 3 (required only for benchmark visualization)
+- Matplotlib (required only for benchmark visualization)
+
+### Configure the Project
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+```
+
+### Build
+
+```bash
+cmake --build build
+```
+
+### Run PulseStream
+
+```bash
+./build/PulseStream
+```
+
+On Windows PowerShell:
+
+```powershell
+.\build\PulseStream.exe
+```
+
+### Run Unit Tests
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+### Run the Ring Buffer Stress Benchmark
+
+```powershell
+.\build\ring_buffer_stress_test.exe
+```
+
+### Generate the Benchmark Visualization
+
+```bash
+python scripts/plot_benchmark.py
+```
+
+The generated visualization is saved at:
+
+`benchmarks/ring_buffer_throughput.png`
+
+---
+
+## Project Structure
+
+```text
+PulseStream/
+├── benchmarks/
+│   ├── ring_buffer_results.csv
+│   └── ring_buffer_throughput.png
+├── include/
+│   ├── benchmark.hpp
+│   ├── consumer.hpp
+│   ├── producer.hpp
+│   ├── ring_buffer.hpp
+│   └── telemetry_packet.hpp
+├── scripts/
+│   └── plot_benchmark.py
+├── src/
+│   └── main.cpp
+├── tests/
+│   ├── ring_buffer_stress_test.cpp
+│   └── ring_buffer_test.cpp
+├── .gitignore
+├── CMakeLists.txt
+└── README.md
+```
+
+---
+
+## Scope and Limitations
+
+PulseStream currently demonstrates concurrent telemetry packet production and consumption using a single-producer, single-consumer ring buffer.
+
+The benchmark results measure ring-buffer transfer performance. They should not be interpreted as end-to-end telemetry pipeline throughput.
+
+---
+
+## Future Improvements
+
+- Extend performance testing across different hardware configurations.
+- Evaluate additional producer-consumer configurations.
+- Improve telemetry processing and anomaly detection.
+- Add more comprehensive performance and concurrency tests.
+
+---
+
+## Author
+
+Developed as a C++ systems programming project to explore concurrency, lock-free data structures, performance benchmarking, and real-time telemetry processing.
