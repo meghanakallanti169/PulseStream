@@ -1,0 +1,13 @@
+.git
+.gitignore
+.vscode
+node_modules
+**/node_modules
+frontend/dist
+build
+*.exe
+*.obj
+*.o
+*.dll
+.env
+.env.*

@@ -5,6 +5,8 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <iomanip>
+#include <string>
 
 #include "telemetry_packet.hpp"
 #include "ring_buffer.hpp"
@@ -12,9 +14,10 @@
 #include "consumer.hpp"
 #include "benchmark.hpp"
 
-int main() {
+int main(int argc, char* argv[]) {
 
-    // ---------------- INITIALIZATION ----------------
+    const bool json_mode =
+        argc > 1 && std::string(argv[1]) == "--json";
 
     auto buffer = std::make_unique<RingBuffer<65536>>();
 
@@ -30,50 +33,35 @@ int main() {
     std::atomic<std::uint64_t> consumed{0};
     std::atomic<std::uint64_t> dropped{0};
 
-
-    // ---------------- START BENCHMARK ----------------
-
     benchmark.start();
 
-
-    // ---------------- PRODUCER THREAD ----------------
-
+    // Producer thread
     std::thread producer_thread([&]() {
 
         for (std::uint64_t i = 0; i < TOTAL_PACKETS; ) {
 
             TelemetryPacket packet = producer.generate();
 
-            // Record packet enqueue-attempt timestamp.
             packet.timestamp =
                 static_cast<std::uint64_t>(
                     std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        std::chrono::steady_clock::now()
-                            .time_since_epoch()
+                        std::chrono::steady_clock::now().time_since_epoch()
                     ).count()
                 );
 
-            // Try inserting packet into ring buffer.
             if (buffer->push(packet)) {
-
                 ++i;
                 ++produced;
-
             }
             else {
-
-                // Buffer is full: packet is dropped.
                 ++dropped;
-
             }
         }
 
         producer_done.store(true, std::memory_order_release);
     });
 
-
-    // ---------------- CONSUMER THREAD ----------------
-
+    // Consumer thread
     std::thread consumer_thread([&]() {
 
         TelemetryPacket packet{};
@@ -82,123 +70,156 @@ int main() {
 
             if (buffer->pop(packet)) {
 
-                // Current time at packet dequeue.
-                const auto current_time =
-                    std::chrono::steady_clock::now();
-
                 const auto current_timestamp =
                     std::chrono::duration_cast<std::chrono::nanoseconds>(
-                        current_time.time_since_epoch()
+                        std::chrono::steady_clock::now().time_since_epoch()
                     ).count();
 
-                // Calculate end-to-end queue latency.
                 const std::uint64_t latency =
                     static_cast<std::uint64_t>(current_timestamp)
                     - packet.timestamp;
 
-                // Store latency measurement.
                 benchmark.record_latency(latency);
 
-                // Process packet.
                 consumer.process(packet);
 
                 ++consumed;
-
             }
             else if (producer_done.load(std::memory_order_acquire)) {
-
                 break;
-
             }
         }
     });
 
-
-    // ---------------- WAIT FOR THREADS ----------------
-
     producer_thread.join();
     consumer_thread.join();
 
-
-    // ---------------- STOP BENCHMARK ----------------
-
     benchmark.stop();
 
+    // Collect results
+    const double elapsed = benchmark.get_elapsed_seconds();
+    const double throughput =
+        benchmark.get_throughput(consumed.load());
 
-    // ---------------- DISPLAY RESULTS ----------------
+    // JSON output mode
+    if (json_mode) {
 
-    std::cout << "\n========== PULSESTREAM ==========\n";
+        std::cout << std::fixed << std::setprecision(6);
 
-    std::cout << "\n--- Packet Statistics ---\n";
+        std::cout << "{\n";
 
-    std::cout << "Packets produced: "
-              << produced.load() << '\n';
+        std::cout << "  \"packets_produced\": "
+                  << produced.load() << ",\n";
 
-    std::cout << "Packets consumed: "
-              << consumed.load() << '\n';
+        std::cout << "  \"packets_consumed\": "
+                  << consumed.load() << ",\n";
 
-    std::cout << "Packets dropped: "
-              << dropped.load() << '\n';
+        std::cout << "  \"packets_dropped\": "
+                  << dropped.load() << ",\n";
 
-    std::cout << "Sequence gaps: "
-              << consumer.get_sequence_gaps() << '\n';
+        std::cout << "  \"sequence_gaps\": "
+                  << consumer.get_sequence_gaps() << ",\n";
 
+        std::cout << "  \"detected_anomalies\": "
+                  << consumer.get_detected_anomalies() << ",\n";
 
-    // ---------------- ANOMALY DETECTION ----------------
+        std::cout << "  \"true_positives\": "
+                  << consumer.get_true_positives() << ",\n";
 
-    std::cout << "\n--- Anomaly Detection ---\n";
+        std::cout << "  \"false_positives\": "
+                  << consumer.get_false_positives() << ",\n";
 
-    std::cout << "Detected anomalies: "
-              << consumer.get_detected_anomalies() << '\n';
+        std::cout << "  \"false_negatives\": "
+                  << consumer.get_false_negatives() << ",\n";
 
-    std::cout << "True Positives: "
-              << consumer.get_true_positives() << '\n';
+        std::cout << "  \"true_negatives\": "
+                  << consumer.get_true_negatives() << ",\n";
 
-    std::cout << "False Positives: "
-              << consumer.get_false_positives() << '\n';
+        std::cout << "  \"precision\": "
+                  << consumer.get_precision() << ",\n";
 
-    std::cout << "False Negatives: "
-              << consumer.get_false_negatives() << '\n';
+        std::cout << "  \"recall\": "
+                  << consumer.get_recall() << ",\n";
 
-    std::cout << "True Negatives: "
-              << consumer.get_true_negatives() << '\n';
+        std::cout << "  \"f1_score\": "
+                  << consumer.get_f1_score() << ",\n";
 
-    std::cout << "Precision: "
-              << consumer.get_precision() << '\n';
+        std::cout << "  \"elapsed_seconds\": "
+                  << elapsed << ",\n";
 
-    std::cout << "Recall: "
-              << consumer.get_recall() << '\n';
+        std::cout << "  \"throughput\": "
+                  << throughput << ",\n";
 
-    std::cout << "F1 Score: "
-              << consumer.get_f1_score() << '\n';
+        std::cout << "  \"p50_latency_us\": "
+                  << benchmark.get_p50() << ",\n";
 
+        std::cout << "  \"p95_latency_us\": "
+                  << benchmark.get_p95() << ",\n";
 
-    // ---------------- PERFORMANCE BENCHMARK ----------------
+        std::cout << "  \"p99_latency_us\": "
+                  << benchmark.get_p99() << "\n";
 
-    std::cout << "\n--- Performance Benchmark ---\n";
+        std::cout << "}\n";
 
-    std::cout << "Total elapsed time: "
-              << benchmark.get_elapsed_seconds()
-              << " seconds\n";
+    }
+    else {
 
-    std::cout << "Throughput: "
-              << benchmark.get_throughput(consumed.load())
-              << " packets/second\n";
+        // Original terminal output mode
+        std::cout << "\n========== PULSESTREAM ==========\n";
 
-    std::cout << "P50 Latency: "
-              << benchmark.get_p50()
-              << " microseconds\n";
+        std::cout << "\n--- Packet Statistics ---\n";
 
-    std::cout << "P95 Latency: "
-              << benchmark.get_p95()
-              << " microseconds\n";
+        std::cout << "Packets produced: " << produced.load() << '\n';
+        std::cout << "Packets consumed: " << consumed.load() << '\n';
+        std::cout << "Packets dropped: " << dropped.load() << '\n';
+        std::cout << "Sequence gaps: "
+                  << consumer.get_sequence_gaps() << '\n';
 
-    std::cout << "P99 Latency: "
-              << benchmark.get_p99()
-              << " microseconds\n";
+        std::cout << "\n--- Anomaly Detection ---\n";
 
+        std::cout << "Detected anomalies: "
+                  << consumer.get_detected_anomalies() << '\n';
 
-    std::cout << "\n================================\n";
+        std::cout << "True Positives: "
+                  << consumer.get_true_positives() << '\n';
+
+        std::cout << "False Positives: "
+                  << consumer.get_false_positives() << '\n';
+
+        std::cout << "False Negatives: "
+                  << consumer.get_false_negatives() << '\n';
+
+        std::cout << "True Negatives: "
+                  << consumer.get_true_negatives() << '\n';
+
+        std::cout << "Precision: "
+                  << consumer.get_precision() << '\n';
+
+        std::cout << "Recall: "
+                  << consumer.get_recall() << '\n';
+
+        std::cout << "F1 Score: "
+                  << consumer.get_f1_score() << '\n';
+
+        std::cout << "\n--- Performance Benchmark ---\n";
+
+        std::cout << "Total elapsed time: "
+                  << elapsed << " seconds\n";
+
+        std::cout << "Throughput: "
+                  << throughput << " packets/second\n";
+
+        std::cout << "P50 Latency: "
+                  << benchmark.get_p50() << " microseconds\n";
+
+        std::cout << "P95 Latency: "
+                  << benchmark.get_p95() << " microseconds\n";
+
+        std::cout << "P99 Latency: "
+                  << benchmark.get_p99() << " microseconds\n";
+
+        std::cout << "\n================================\n";
+    }
 
     return 0;
 }
