@@ -6,8 +6,15 @@
 #include <cstdint>
 #include <deque>
 #include <algorithm>
+#include <vector>
 
 #include "telemetry_packet.hpp"
+
+struct TelemetrySample {
+    std::uint32_t sequence_number;
+    double value;
+    bool anomaly_detected;
+};
 
 class TelemetryConsumer {
 
@@ -15,11 +22,16 @@ private:
 
     static constexpr std::size_t WINDOW_SIZE = 100;
     static constexpr double Z_THRESHOLD = 3.0;
+    static constexpr std::size_t SAMPLE_COUNT = 120;
 
     std::deque<double> window;
 
     long double sum = 0.0;
     long double sum_squares = 0.0;
+
+    std::uint64_t processed_packets = 0;
+
+    std::vector<TelemetrySample> chart_samples;
 
     std::uint64_t detected_anomalies = 0;
     std::uint64_t sequence_gaps = 0;
@@ -35,8 +47,9 @@ public:
 
     void process(const TelemetryPacket& packet) {
 
-        // 1. Detect sequence gaps.
+        ++processed_packets;
 
+        // 1. Detect sequence gaps.
         if (last_sequence != 0 &&
             packet.sequence_number > last_sequence + 1) {
 
@@ -46,9 +59,7 @@ public:
 
         last_sequence = packet.sequence_number;
 
-
         // 2. Calculate rolling-window Z-score.
-
         bool anomaly_detected = false;
 
         if (window.size() >= 2) {
@@ -77,9 +88,7 @@ public:
             ++detected_anomalies;
         }
 
-
         // 3. Compare prediction with ground truth.
-
         if (anomaly_detected && packet.is_anomaly) {
             ++true_positives;
         }
@@ -93,9 +102,23 @@ public:
             ++true_negatives;
         }
 
+        // 4. Capture 120 evenly spaced actual readings.
+        const std::uint64_t sample_interval =
+            std::max<std::uint64_t>(
+                1, 1000000 / SAMPLE_COUNT
+            );
 
-        // 4. Update rolling window.
+        if (chart_samples.size() < SAMPLE_COUNT &&
+            (processed_packets - 1) % sample_interval == 0) {
 
+            chart_samples.push_back({
+                packet.sequence_number,
+                packet.value,
+                anomaly_detected
+            });
+        }
+
+        // 5. Update rolling window.
         window.push_back(packet.value);
 
         sum += packet.value;
@@ -113,6 +136,9 @@ public:
         }
     }
 
+    const std::vector<TelemetrySample>& get_chart_samples() const {
+        return chart_samples;
+    }
 
     std::uint64_t get_detected_anomalies() const {
         return detected_anomalies;

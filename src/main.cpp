@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstddef>
 #include <iomanip>
 #include <string>
 
@@ -98,6 +99,7 @@ int main(int argc, char* argv[]) {
 
     // Collect results
     const double elapsed = benchmark.get_elapsed_seconds();
+
     const double throughput =
         benchmark.get_throughput(consumed.load());
 
@@ -157,11 +159,43 @@ int main(int argc, char* argv[]) {
                   << benchmark.get_p95() << ",\n";
 
         std::cout << "  \"p99_latency_us\": "
-                  << benchmark.get_p99() << "\n";
+                  << benchmark.get_p99() << ",\n";
+
+        // Export actual telemetry samples
+        std::cout << "  \"telemetry_samples\": [\n";
+
+        const auto& samples = consumer.get_chart_samples();
+
+        for (std::size_t i = 0; i < samples.size(); ++i) {
+
+            const auto& sample = samples[i];
+
+            std::cout << "    {\n";
+
+            std::cout << "      \"sequence_number\": "
+                      << sample.sequence_number << ",\n";
+
+            std::cout << "      \"value\": "
+                      << sample.value << ",\n";
+
+            std::cout << "      \"anomaly_detected\": "
+                      << (sample.anomaly_detected ? "true" : "false")
+                      << "\n";
+
+            std::cout << "    }";
+
+            if (i + 1 < samples.size()) {
+                std::cout << ",";
+            }
+
+            std::cout << "\n";
+        }
+
+        std::cout << "  ]\n";
 
         std::cout << "}\n";
-
     }
+
     else {
 
         // Original terminal output mode
@@ -169,9 +203,15 @@ int main(int argc, char* argv[]) {
 
         std::cout << "\n--- Packet Statistics ---\n";
 
-        std::cout << "Packets produced: " << produced.load() << '\n';
-        std::cout << "Packets consumed: " << consumed.load() << '\n';
-        std::cout << "Packets dropped: " << dropped.load() << '\n';
+        std::cout << "Packets produced: "
+                  << produced.load() << '\n';
+
+        std::cout << "Packets consumed: "
+                  << consumed.load() << '\n';
+
+        std::cout << "Packets dropped: "
+                  << dropped.load() << '\n';
+
         std::cout << "Sequence gaps: "
                   << consumer.get_sequence_gaps() << '\n';
 
@@ -217,8 +257,6 @@ int main(int argc, char* argv[]) {
 
         std::cout << "P99 Latency: "
                   << benchmark.get_p99() << " microseconds\n";
-
-        std::cout << "\n================================\n";
     }
 
     return 0;
